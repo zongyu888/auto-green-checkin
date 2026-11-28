@@ -1,0 +1,42 @@
+# =====================================================================
+# 【参考模板】Gitee Go 流水线 —— 想让打卡任务直接跑在 Gitee 侧时使用
+#
+# 部署方式(二选一):
+#   A. 推荐:Gitee 仓库 → 流水线 → 新建流水线 → 用"可视化编辑器"配置定时触发,
+#      再加一个 Shell 步骤执行:  python scripts/green.py
+#   B. 把本文件复制为 .workflow/MasterPipeline.yml 提交到仓库,再在流水线页面导入;
+#      如控制台提示个别字段不兼容,按可视化编辑器微调 stage/job/step 字段即可。
+#
+# 注意:
+#   - Gitee Go 免费额度为每仓库 200 分钟构建时长,日常打卡每天 1 次绰绰有余;
+#   - 主力方案是 GitHub Actions 定时跑 + 推送双平台,这个模板只是"纯 Gitee 侧"的备选;
+#   - cron 为 Quartz 风格(M H D m d [y]),星期与天不能同时为 *,UTC 时间。
+# =====================================================================
+version: '1.0'
+name: auto-green-checkin
+displayName: 自动打卡
+
+triggers:
+  schedule:
+    # UTC 01:23 = 北京 09:23;目前仅支持一个定时表达式
+    - cron: '23 1 * * ?'
+  push:
+    - branch:
+        include:
+          - main
+
+stages:
+  - name: checkin
+    displayName: 打卡提交
+    jobs:
+      - name: commit
+        displayName: 生成提交并推送
+        steps:
+          - step: shell@agent
+            name: run_green
+            displayName: 执行 green.py
+            # 以下变量在流水线"参数设置"里配置为机密参数:
+            #   CHECKIN_GIT_NAME / CHECKIN_GIT_EMAIL / GITEE_TOKEN / GITEE_REPO_URL
+            script: |
+              set -e
+              python3 scripts/green.py
